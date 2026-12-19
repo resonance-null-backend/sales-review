@@ -1,0 +1,215 @@
+{
+  "delivery": {
+    "traces": 549,
+    "first_failures": {
+      "any": 52,
+      "face_value_i": 6,
+      "already_bad_prefix": 140,
+      "nonfinite": 46
+    },
+    "examples": {
+      "face_value_i": [
+        "ia1 ib1",
+        {
+          "items": [
+            {
+              "id": "b",
+              "price": 5,
+              "qty": 1,
+              "total": 5
+            }
+          ],
+          "shipping": 0,
+          "total": 8
+        }
+      ],
+      "nonfinite": [
+        "ca1 cb1 iD1",
+        {
+          "items": [],
+          "shipping": 3,
+          "total": "NaN"
+        }
+      ]
+    }
+  },
+  "gift": {
+    "traces": 549,
+    "first_failures": {
+      "any": 92,
+      "face_value_i": 4,
+      "nonfinite": 88,
+      "already_bad_prefix": 222
+    },
+    "examples": {
+      "face_value_i": [
+        "ia1 ib1",
+        {
+          "items": [
+            {
+              "id": "b",
+              "price": 5,
+              "qty": 1,
+              "total": 5
+            }
+          ],
+          "shipping": 0,
+          "total": 8
+        }
+      ],
+      "nonfinite": [
+        "cb1 ia1",
+        {
+          "items": [
+            {
+              "id": "a",
+              "price": 0,
+              "qty": 1,
+              "total": 0
+            }
+          ],
+          "shipping": 0,
+          "total": "NaN"
+        }
+      ]
+    }
+  },
+  "promo13": {
+    "traces": 652,
+    "first_failures": {
+      "any": 34,
+      "ir_bt": 34,
+      "already_bad_prefix": 12
+    },
+    "examples": {
+      "ir_bt": [
+        "ib3 rb3",
+        {
+          "items": [
+            {
+              "id": "b",
+              "price": 10,
+              "qty": 3,
+              "total": 30
+            }
+          ],
+          "shipping": 0,
+          "total": 21
+        }
+      ]
+    }
+  },
+  "promo33": {
+    "traces": 4598,
+    "first_failures": {
+      "any": 177,
+      "ir_bt": 104,
+      "negative_line_c": 31,
+      "negative_line_r": 36,
+      "already_bad_prefix": 119,
+      "ir_at": 6
+    },
+    "examples": {
+      "ir_bt": [
+        "ib3 rb3",
+        {
+          "items": [
+            {
+              "id": "b",
+              "price": 10,
+              "qty": 3,
+              "total": 30
+            }
+          ],
+          "shipping": 0,
+          "total": 21
+        }
+      ],
+      "negative_line_c": [
+        "cb3 ca1",
+        {
+          "items": [
+            {
+              "id": "a",
+              "price": 5,
+              "qty": 1,
+              "total": -3
+            }
+          ],
+          "shipping": 0,
+          "total": 1
+        }
+      ],
+      "negative_line_r": [
+        "ia1 cb3 ra1",
+        {
+          "items": [
+            {
+              "id": "a",
+              "price": 5,
+              "qty": 1,
+              "total": -3
+            }
+          ],
+          "shipping": 0,
+          "total": 1
+        }
+      ],
+      "ir_at": [
+        "ib2 ia1 ca1 ra1",
+        {
+          "items": [
+            {
+              "id": "a",
+              "price": 5,
+              "qty": 1,
+              "total": 5
+            }
+          ],
+          "shipping": 0,
+          "total": 5
+        }
+      ]
+    }
+  },
+  "promo42": {
+    "traces": 4299,
+    "first_failures": {
+      "any": 16,
+      "negative_line_i": 4,
+      "ir_at": 12
+    },
+    "examples": {
+      "negative_line_i": [
+        "ia2 ib1 ra1 ia1",
+        {
+          "items": [
+            {
+              "id": "a",
+              "price": 5,
+              "qty": 1,
+              "total": -3
+            }
+          ],
+          "shipping": 0,
+          "total": 1
+        }
+      ],
+      "ir_at": [
+        "ib1 ia2 ca1 ra2",
+        {
+          "items": [
+            {
+              "id": "a",
+              "price": 5,
+              "qty": 2,
+              "total": 10
+            }
+          ],
+          "shipping": 0,
+          "total": 10
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "cumulativeTiePolicy": {
+    "checked": 66066,
+    "different": 0
+  },
+  "high": {
+    "checked": 66066,
+    "different": 0
+  },
+  "low": {
+    "checked": 66066,
+    "different": 0
+  },
+  "complements": {
+    "checked": 66066,
+    "different": 0
+  },
+  "splitConservation": {
+    "checked": 11011,
+    "different": 0
+  },
+  "closest4": {
+    "checked": 5670,
+    "different": 0
+  },
+  "forced": {
+    "checked": 1044,
+    "different": 0
+  },
+  "inverse": {
+    "checked": 1044,
+    "different": 0
+  }
+}

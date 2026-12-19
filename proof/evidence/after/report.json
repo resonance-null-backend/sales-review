@@ -1,0 +1,27 @@
+{
+  "delivery": {
+    "traces": 549,
+    "first_failures": {},
+    "examples": {}
+  },
+  "gift": {
+    "traces": 549,
+    "first_failures": {},
+    "examples": {}
+  },
+  "promo13": {
+    "traces": 652,
+    "first_failures": {},
+    "examples": {}
+  },
+  "promo33": {
+    "traces": 4598,
+    "first_failures": {},
+    "examples": {}
+  },
+  "promo42": {
+    "traces": 4299,
+    "first_failures": {},
+    "examples": {}
+  }
+}

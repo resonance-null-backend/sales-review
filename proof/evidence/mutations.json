@@ -1,0 +1,20 @@
+[
+  {
+    "old": "| .refund => s.ir",
+    "new": "| .refund => s.ci",
+    "rejectedAt": "step_iff",
+    "error": "Wrong.lean:37:52: error: omega could not prove the goal:"
+  },
+  {
+    "old": "(openFreight - billedFreight)",
+    "new": "(openFreight - openFreight)",
+    "rejectedAt": "freight_reserved",
+    "error": "Wrong.lean:75:2: error: omega could not prove the goal:"
+  },
+  {
+    "old": "if r > d - r then",
+    "new": "if r + 1 > d - r then",
+    "rejectedAt": "half_conserves",
+    "error": "Wrong.lean:98:22: error: omega could not prove the goal:"
+  }
+]

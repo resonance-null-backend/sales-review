@@ -1,0 +1,14 @@
+{
+  "column_order": [
+    "total",
+    "shipping",
+    "a.qty",
+    "a.total",
+    "b.qty",
+    "b.total"
+  ],
+  "input_sha256": "2c4525040ee2eb22d503bd500a33e30e6c993c30f16cfee850cae30095dd4c67",
+  "skipped_nonfinite_histories": 0,
+  "lean": "accepted 63882 / 63882",
+  "rejected": []
+}

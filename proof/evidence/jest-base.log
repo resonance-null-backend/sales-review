@@ -1,0 +1,45 @@
+-----------------------|---------|----------|---------|---------|-------------------
+File                   | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
+-----------------------|---------|----------|---------|---------|-------------------
+All files              |     100 |      100 |     100 |     100 |                   
+ src                   |     100 |      100 |     100 |     100 |                   
+  basics.ts            |     100 |      100 |     100 |     100 |                   
+  cart.ts              |     100 |      100 |     100 |     100 |                   
+  documents.ts         |     100 |      100 |     100 |     100 |                   
+  index.ts             |     100 |      100 |     100 |     100 |                   
+  invariants.ts        |     100 |      100 |     100 |     100 |                   
+  order.ts             |     100 |      100 |     100 |     100 |                   
+ src/injectable        |     100 |      100 |     100 |     100 |                   
+  basics.ts            |     100 |      100 |     100 |     100 |                   
+  cart.ts              |     100 |      100 |     100 |     100 |                   
+  documents.ts         |     100 |      100 |     100 |     100 |                   
+  index.ts             |     100 |      100 |     100 |     100 |                   
+  invariants.ts        |     100 |      100 |     100 |     100 |                   
+  order.ts             |     100 |      100 |     100 |     100 |                   
+ src/tests             |     100 |      100 |     100 |     100 |                   
+  deepFreeze.ts        |     100 |      100 |     100 |     100 |                   
+  freezedInvariants.ts |     100 |      100 |     100 |     100 |                   
+  order.ts             |     100 |      100 |     100 |     100 |                   
+ src/tests/sales       |     100 |      100 |     100 |     100 |                   
+  sales.ts             |     100 |      100 |     100 |     100 |                   
+-----------------------|---------|----------|---------|---------|-------------------
+Browserslist: caniuse-lite is outdated. Please run:
+npx browserslist@latest --update-db
+
+Why you should do it regularly:
+https://github.com/browserslist/browserslist#browsers-data-updating
+PASS @chantelle/sales src/tests/basics.spec.ts
+PASS @chantelle/sales src/tests/sales/2plus1item.spec.ts
+PASS @chantelle/sales src/tests/documents.spec.ts
+PASS @chantelle/sales src/tests/invariants.spec.ts
+PASS @chantelle/sales src/tests/sales/subtotal.spec.ts
+PASS @chantelle/sales src/tests/sales/shipping.spec.ts
+PASS @chantelle/sales src/tests/cart.spec.ts
+PASS @chantelle/sales src/tests/order.spec.ts
+PASS @chantelle/sales src/tests/injectable.spec.ts
+
+Test Suites: 9 passed, 9 total
+Tests:       55 passed, 55 total
+Snapshots:   0 total
+Time:        2.583 s
+Ran all test suites.

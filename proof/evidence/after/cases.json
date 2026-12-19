@@ -1,0 +1,176 @@
+[
+  {
+    "title": "01 full B refund leaves no negative IR",
+    "expected": [
+      21,
+      21,
+      0
+    ],
+    "actual": [
+      21,
+      21,
+      0
+    ],
+    "pass": true
+  },
+  {
+    "title": "02 cancel then refund stays within the A invoice",
+    "expected": 0,
+    "actual": 0,
+    "pass": true
+  },
+  {
+    "title": "03 cancellation uses open A balance after B leaves",
+    "expected": 2.33,
+    "actual": 2.33,
+    "pass": true
+  },
+  {
+    "title": "04 refund does not increase billed A balance",
+    "expected": 0,
+    "actual": 0,
+    "pass": true
+  },
+  {
+    "title": "05 next invoice avoids a negative merchandise line",
+    "expected": 1,
+    "actual": 1,
+    "pass": true
+  },
+  {
+    "title": "06 deferred shipping is not included in the goods bill",
+    "expected": 10,
+    "actual": 10,
+    "pass": true
+  },
+  {
+    "title": "07 separate shipping bill after goods are invoiced",
+    "expected": 3,
+    "actual": 3,
+    "pass": true
+  },
+  {
+    "title": "08 shipping refund after a full merchandise refund",
+    "expected": 3,
+    "actual": 3,
+    "pass": true
+  },
+  {
+    "title": "09 cancel shipping after canceling the only item",
+    "expected": 3,
+    "actual": 3,
+    "pass": true
+  },
+  {
+    "title": "10 fully discounted gift with payable freight",
+    "expected": 3,
+    "actual": 3,
+    "pass": true
+  },
+  {
+    "title": "11 high half of 113 cents",
+    "expected": 0.57,
+    "actual": 0.57,
+    "pass": true
+  },
+  {
+    "title": "12 low half of 109 cents",
+    "expected": 0.54,
+    "actual": 0.54,
+    "pass": true
+  },
+  {
+    "title": "13 fixed freight cannot move the goods share",
+    "expected": [
+      0.51,
+      1.51
+    ],
+    "actual": [
+      0.51,
+      1.51
+    ],
+    "pass": true
+  },
+  {
+    "title": "14 cumulative split tie follows high convention",
+    "expected": [
+      0.57,
+      0.56
+    ],
+    "actual": [
+      0.57,
+      0.56
+    ],
+    "pass": true
+  },
+  {
+    "title": "15 equal-weight discount tie is rounded away from zero",
+    "expected": [
+      1.95,
+      1.96
+    ],
+    "actual": [
+      1.95,
+      1.96
+    ],
+    "pass": true
+  },
+  {
+    "title": "16 a gift does not invalidate a forced surcharge",
+    "expected": [
+      0,
+      11
+    ],
+    "actual": [
+      0,
+      11
+    ],
+    "pass": true
+  },
+  {
+    "title": "17 all-free forced amount uses quantities",
+    "expected": [
+      1,
+      3
+    ],
+    "actual": [
+      1,
+      3
+    ],
+    "pass": true
+  },
+  {
+    "title": "18 undo forced surcharge restores row ceilings",
+    "expected": [
+      5,
+      10
+    ],
+    "actual": [
+      5,
+      10
+    ],
+    "pass": true
+  },
+  {
+    "title": "19 undo forced negative balances restores row floors",
+    "expected": [
+      0,
+      0
+    ],
+    "actual": [
+      0,
+      0
+    ],
+    "pass": true
+  },
+  {
+    "title": "20 preserve closest lot for a low target",
+    "expected": [
+      4
+    ],
+    "actual": [
+      4
+    ],
+    "pass": true
+  }
+]

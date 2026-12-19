@@ -1,0 +1,454 @@
+diff --git a/src/basics.ts b/src/basics.ts
+index 764c38d..b535604 100644
+--- a/src/basics.ts
++++ b/src/basics.ts
+@@ -1,9 +1,6 @@
+ import { ItemRO } from './readonlyInterfaces'
+ import * as i from './injectable/basics'
+-
+-const numberToPriceUpDown_ = {
+-    up: (price: number) => Number.parseFloat(price.toFixed(2)),
+-    down: (price: number) => Number.parseFloat((Math.ceil(price * 100 - .5) / 100).toFixed(2)) }
++import { numberToPriceUpDown_ } from './rounding'
+ 
+ const numberToPrice_ = numberToPriceUpDown_.up
+ 
+diff --git a/src/cart.ts b/src/cart.ts
+index 6efc117..91fff95 100644
+--- a/src/cart.ts
++++ b/src/cart.ts
+@@ -1,9 +1,11 @@
+ import { addPrices, enrichItem, minusPrice } from './basics'
++import { proportionalPrice } from './rounding'
+ import { documents } from './documents'
+ import { order } from './order'
+ import { cart as c, orderCart as oc } from './injectable/cart'
+ 
+ const iCartOrder = { ap: addPrices,
++    proportion: proportionalPrice,
+     ost: order.sales.total,
+     mp: minusPrice,
+     oss: order.sales.shipping,
+diff --git a/src/injectable/basics.ts b/src/injectable/basics.ts
+index eccdaf2..02d4f10 100644
+--- a/src/injectable/basics.ts
++++ b/src/injectable/basics.ts
+@@ -1,6 +1,11 @@
+ import { TotalRO, QtyRO, PriceRO, ItemRO, ItemQtyRO } from '../readonlyInterfaces'
+ 
+-export type NumberToPrice = (input: number) => number
++export type NumberToPrice = ((input: number) => number) & {
++    share?: (amount: number, part: number, whole: number, moneyWeights: boolean) => number
++}
++
++const share = (ntp: NumberToPrice, amount: number, part: number, whole: number, moneyWeights = false) =>
++    ntp.share ? ntp.share(amount, part, whole, moneyWeights) : ntp(amount * part / whole)
+ 
+ export const addPrices = (ntp: NumberToPrice) =>
+     (...prices: number[]) => prices.reduce((result, price) => ntp(result + price), 0)
+@@ -28,7 +33,7 @@ export const divideTotal = (ntp: NumberToPrice) => {
+     return <T extends TotalRO & QtyRO>(item: T) => {
+         const result: { items: T[], sum: number } = { items: [], sum: 0 }
+         for (let n = 0; n < item.qty; n++) {
+-            const total = ntp(item.total * (n + 1) / item.qty)
++            const total = share(ntp, item.total, n + 1, item.qty)
+             result.items.push({ ...item,
+                 total: minusPrice_(total, result.sum),
+                 qty: 1 })
+@@ -74,7 +79,7 @@ export const takeItem = (ntp: {up: NumberToPrice, down: NumberToPrice}) =>
+                         ...item,
+                         ...item_,
+                         qty: result.qty,
+-                        total: numberToPrice(result.qty * item_.total / item_.qty) })
++                        total: share(numberToPrice, item_.total, result.qty, item_.qty) })
+                     result.qty = 0
+                 }
+             }
+@@ -101,10 +106,19 @@ export const spreadAdjustment = (ntp: NumberToPrice) =>
+         amount: number,
+         items: R<T>
+     ) => {
+-        if (amount == 0 || items.length === 0) return { amount, items, next: () => items }
+-
+         const addPrices_ = addPrices(ntp)
+         const minusPrice_ = minusPrice(ntp)
++        // next() may have returned rows outside the ordinary price bounds.
++        // Move their excess back into the adjustment before applying it again.
++        const priceOf = itemPrice(ntp)
++        if (items.some(row => row.total < 0 || row.total > priceOf(row))) {
++            items = items.map(row => {
++                const total = Math.max(0, Math.min(row.total, priceOf(row)))
++                amount = addPrices_(amount, minusPrice_(row.total, total))
++                return { ...row, total }
++            })
++        }
++        if (amount === 0 || items.length === 0) return { amount, items, next: () => items }
+         const sortTotals_ = <T extends TotalRO>(items: R<T>) => [...items]
+             .sort(({ total: a }, { total: b }) => minusPrice_(b, a))
+         const itemDiscount_ = itemDiscount(ntp)
+@@ -122,7 +136,7 @@ export const spreadAdjustment = (ntp: NumberToPrice) =>
+ 
+                     const result: { qty: number, acc: number, items: T[] } = { qty: 0, acc: 0, items: [] }
+                     for (const item of sorted) {
+-                        const acc_ = ntp(rest * (result.qty + item.qty) / qty)
++                        const acc_ = share(ntp, rest, result.qty + item.qty, qty)
+                         result.items.push({ ...item, total: minusPrice_(acc_, result.acc) })
+                         result.acc = acc_
+                         result.qty += item.qty
+@@ -135,7 +149,7 @@ export const spreadAdjustment = (ntp: NumberToPrice) =>
+             const sorted = sortTotals_(totalItems)
+             const result: { total: number, acc: number, items: T[] } = { total: 0, acc: 0, items: [] }
+             for (const item of sorted) {
+-                const acc_ = ntp(amount * addPrices_(result.total, item.total) / total)
++                const acc_ = share(ntp, amount, addPrices_(result.total, item.total), total, true)
+                 result.items.push({ ...item, total: minusPrice_(addPrices_(item.total, acc_), result.acc) })
+                 result.acc = acc_
+                 result.total = addPrices_(result.total, item.total)
+@@ -147,15 +161,20 @@ export const spreadAdjustment = (ntp: NumberToPrice) =>
+         if (rest > 0) {
+             const itemPrice_ = itemPrice(ntp)
+             const next = () => {
+-                const invSum = items.reduce((acc, item) => acc + 1 / itemPrice_(item), 0)
+                 const sorted = [...items]
+                     .sort((a, b) => itemPrice_(a) - itemPrice_(b))
++                // Avoid inverse zero. Use units only when the entire basket is free.
++                const priced = sorted.some(row => itemPrice_(row) > 0)
++                const weight = (row: T) => priced
++                    ? (itemPrice_(row) > 0 ? 1 / itemPrice_(row) : 0)
++                    : row.qty
++                const invSum = sorted.reduce((acc, row) => acc + weight(row), 0)
+                 const result: { invTotal: number, acc: number, items: T[] } = { invTotal: 0, acc: 0, items: [] }
+                 for (const item of sorted) {
+-                    const acc_ = ntp(rest * (result.invTotal + 1 / itemPrice_(item)) / invSum)
++                    const acc_ = ntp(rest * (result.invTotal + weight(item)) / invSum)
+                     result.items.push({ ...item, total: minusPrice_(addPrices_(itemPrice_(item), acc_), result.acc) })
+                     result.acc = acc_
+-                    result.invTotal += 1 / itemPrice_(item)
++                    result.invTotal += weight(item)
+                 }
+                 return result.items
+             }
+@@ -165,7 +184,7 @@ export const spreadAdjustment = (ntp: NumberToPrice) =>
+         const sorted = sortTotals_(totalItems)
+         const result: { total: number, acc: number, items: T[] } = { total: 0, acc: 0, items: [] }
+         for (const item of sorted) {
+-            const acc_ = ntp(amount * addPrices_(result.total, item.total) / total)
++            const acc_ = share(ntp, amount, addPrices_(result.total, item.total), total, true)
+             result.items.push({ ...item, total: minusPrice_(addPrices_(item.total, result.acc), acc_) })
+             result.acc = acc_
+             result.total = addPrices_(result.total, item.total)
+@@ -195,6 +214,8 @@ const splitItem_ = (ntp: NumberToPrice) => {
+             }
+ 
+             if (splitted[0].length === 0) {
++                // Skipped runs were appended at different depths and can be out of order.
++                skipped = sortTotals_(skipped)
+                 const selectedPrices = selected
+                     .slice(Math.min(item.qty, selected.length))
+                     .map(({ total }) => total)
+diff --git a/src/injectable/cart.ts b/src/injectable/cart.ts
+index 5ae1327..5e9b1b3 100644
+--- a/src/injectable/cart.ts
++++ b/src/injectable/cart.ts
+@@ -20,6 +20,7 @@ export const cart = {
+         oss: ReturnType<typeof order.sales.shipping>,
+         dt: ReturnType<typeof documents.total>,
+         osi: ReturnType<typeof order.sales.items>,
++        proportion?: (net: number, subtotal: number, basis: number) => number,
+     }) => <
+         V extends CartItemRO & TotalRO,
+         T extends OrderRO<CartTotalsRO<V>>
+@@ -27,14 +28,14 @@ export const cart = {
+         <S extends CartRO<V>>(request: S) => {
+             const shipping = Math.min(request.shipping, injectable.oss(order).cr)
+             const subtotal = injectable.dt(request.items)
+-            const total = Math.min(
+-                injectable.ap(subtotal, shipping),
+-                injectable.ap(injectable.ost(order).cr),
+-                injectable.ap(shipping,  injectable.mp(
+-                    injectable.ost(order).cr,
+-                    injectable.oss(order).cr)
+-                        * subtotal
+-                        / injectable.dt(injectable.osi(order).cr)))
++            const available = injectable.ost(order).cr
++            const basis = injectable.dt(injectable.osi(order).cr)
++            const net = Math.max(0, injectable.mp(available, injectable.oss(order).cr))
++            // A gift or a delivery-only balance has no merchandise to apportion.
++            const goods = basis === 0 ? 0 : injectable.proportion
++                ? injectable.proportion(net, subtotal, basis)
++                : injectable.ap(net * subtotal / basis)
++            const total = Math.min(injectable.ap(subtotal, shipping), available, injectable.ap(shipping, goods))
+             return { ...request, shipping, items: request.items, total }
+         } }
+ 
+@@ -45,6 +46,7 @@ export const orderCart = (injectable: {
+     oss: ReturnType<typeof order.sales.shipping>,
+     dt: ReturnType<typeof documents.total>,
+     osi: ReturnType<typeof order.sales.items>,
++    proportion?: (net: number, subtotal: number, basis: number) => number,
+     ot: ReturnType<typeof order.total>,
+ }) => <
+     S extends CartItemRO,
+diff --git a/src/injectable/order.ts b/src/injectable/order.ts
+index 2a99ba9..8d85f18 100644
+--- a/src/injectable/order.ts
++++ b/src/injectable/order.ts
+@@ -60,6 +60,22 @@ export const order = {
+         R extends ItemsRO<I>,
+         T extends OrderRO<R & ShippingRO & TotalRO>
+     >(order: T) => {
++        // Repricing the retained basket can move a promotion across SKUs.
++        // Keep document-level fees. If a line delta is impossible for this SKU,
++        // fall back to the requested units from its own open balance.
++        const allocate = <V extends ItemQT_>(lines: V[], pool: I[], cheapest: boolean) => {
++            const limits = new Map<string, number>()
++            for (const row of pool) limits.set(row.id, injectable.ap(limits.get(row.id) || 0, row.total))
++            const invalid = new Set<string>()
++            for (const row of lines) {
++                const remaining = injectable.mp(limits.get(row.id) || 0, row.total)
++                if (row.total < 0 || remaining < 0) invalid.add(row.id)
++                limits.set(row.id, remaining)
++            }
++            if (!invalid.size) return lines
++            const replaced = injectable.ti(cheapest)(pool, lines.filter(row => invalid.has(row.id)))
++            return [...lines.filter(row => !invalid.has(row.id)), ...replaced]
++        }
+         const invoice = <D extends CartRO<S>>(invoice: D) => {
+             const shipping = injectable.ap(sales_.shipping(injectable)(order).ir, Math.min(invoice.shipping, sales_.shipping(injectable)(order).ci))
+             const items = [...sales_.items(injectable.dim)<I, R, T>(order).ir, ...injectable.ti(false)(sales_.items(injectable.dim)<I, R, T>(order).ci, invoice.items)]
+@@ -80,14 +96,16 @@ export const order = {
+                 const invoice_ = {
+                     ...invoice,
+                     shipping: shipping_,
+-                    items: injectable.dim<ItemQT_, ItemsRO<ItemQT_>, U, ItemsRO<U>>([{ items }], [{ items: totals }]),
++                    items: allocate(injectable.dim<ItemQT_, ItemsRO<ItemQT_>, U, ItemsRO<U>>(
++                        [{ items }], [{ items: totals }]), sales_.items(injectable.dim)<I, R, T>(order).ci, false),
+                     total: total_ }
+                 const order_ = { ...order, invoiced: [...order.invoiced, invoice_] }
+                 const invoiceTotal = injectable.iiq(order_).ci
+                     .filter(({ qty }) => qty !== 0)
+                     .length > 0
+                         ? total_
+-                        : injectable.ap(total_, injectable.it(order_).ci)
++                        : Math.max(0, injectable.mp(injectable.ap(total_, injectable.it(order_).ci),
++                            injectable.mp(sales_.shipping(injectable)(order).ci, shipping_)))
+                 return { ...invoice_, total: invoiceTotal }
+             }
+             return { ...invoice, shipping, items, total }
+@@ -109,7 +127,8 @@ export const order = {
+                         .map(item => ({ ...item, qty: 0 }))
+                 const items_ = injectable.dim<ItemQT_, ItemsRO<ItemQT_>, U, ItemsRO<U>>([{ items }], [{ items: totals }])
+                 const total_ = Math.max(0, Math.min(sales_.total(injectable)(order).ci, injectable.mp(injectable.ap(total, shipping_), injectable.ap(shipping, injectable.dt(totals)))))
+-                return { ...cancel, shipping: shipping_, items: items_, total: total_ }
++                return { ...cancel, shipping: shipping_,
++                    items: allocate(items_, sales_.items(injectable.dim)<I, R, T>(order).ci, true), total: total_ }
+             }
+             return { ...cancel, shipping, items, total }
+         }
+@@ -120,12 +139,12 @@ export const order = {
+                 [{ items: injectable.ti(true)(sales_.items(injectable.dim)<I, R, T>(order).ir, refund.items) }])
+             const total = <U extends S & TotalRO, V extends D & CartTotalsRO<U>>(cart: V) => {
+                 const shipping = injectable.mp(sales_.shipping(injectable)(order).cr, cart.shipping)
+-                // TODO: Prove, that we don't need to check "extra refund" per items, like in cancelation/invoice case
+                 const items = injectable.dim<U, V, U, V>([{ ...cart, items: sales_.items(injectable.dim)(order).cr }], [cart])
+                 const total = injectable.mp(sales_.total(injectable)(order).cr, cart.total)
+                 const shipping_ = Math.max(0, Math.min(sales_.shipping(injectable)(order).ir, shipping))
+                 const total_ = Math.max(0, Math.min(sales_.total(injectable)(order).ir, injectable.mp(injectable.ap(total, shipping_), shipping)))
+-                return { ...refund, shipping: shipping_, items, total: total_ }
++                return { ...refund, shipping: shipping_,
++                    items: allocate(items, sales_.items(injectable.dim)<I, R, T>(order).ir, true), total: total_ }
+             }
+             return { ...refund, shipping, items, total }
+         }
+diff --git a/src/rounding.ts b/src/rounding.ts
+new file mode 100644
+index 0000000..8cfd8cc
+--- /dev/null
++++ b/src/rounding.ts
+@@ -0,0 +1,25 @@
++// Exact proportional cents where the operands and product fit safe integers.
++// Retain legacy floating conversion for inputs outside that domain.
++const rounding = (up: boolean) => {
++    const convert = (price: number) => up ? Number.parseFloat(price.toFixed(2))
++        : Number.parseFloat((Math.ceil(price * 100 - .5) / 100).toFixed(2))
++    const share = (amount: number, part: number, whole: number, moneyWeights: boolean) => {
++        const scale = moneyWeights ? 100 : 1
++        const units = Math.round(Math.abs(amount) * 100)
++        const n = Math.round(part * scale)
++        const d = Math.round(whole * scale)
++        const product = units * n
++        if (units / 100 !== Math.abs(amount) || n / scale !== part || d / scale !== whole ||
++            n < 0 || d <= 0 || ![units, n, d, product].every(Number.isSafeInteger))
++            return convert(amount * part / whole)
++        const rem = product % d
++        const increment = rem > d - rem || (up && rem === d - rem)
++        const cents = (product - rem) / d + (increment ? 1 : 0)
++        return cents === 0 ? 0 : Math.sign(amount) * cents / 100
++    }
++    return Object.assign(convert, { share })
++}
++
++export const numberToPriceUpDown_ = { up: rounding(true), down: rounding(false) }
++export const proportionalPrice = (net: number, subtotal: number, basis: number) =>
++    numberToPriceUpDown_.up.share(net, subtotal, basis, true)
+diff --git a/src/tests/ledger.spec.js b/src/tests/ledger.spec.js
+new file mode 100644
+index 0000000..aa3d890
+--- /dev/null
++++ b/src/tests/ledger.spec.js
+@@ -0,0 +1,155 @@
++'use strict'
++// Same cases in Jest and on the compiled public API. Only synthetic carts.
++function audit(x, check) {
++    const { addPrices, itemPrice } = x
++    // From examples/promo.js. No calls to a store or an external price source.
++    const discountEvery3rdItem = cart => {
++        const sorted = [...cart.items]
++            .sort(({ price: a }, { price: b }) => a - b)
++        const result = {
++            c: Math.floor(cart.items
++                .reduce((acc, { qty }) => acc + qty, 0) / 3),
++            items: [] }
++        for (const item of sorted) {
++            if (result.c <= 0) {
++                result.items.push({ ...item, total: itemPrice(item) })
++            } else if (result.c >= item.qty) {
++                result.items.push({ ...item, total: item.qty })
++            } else {
++                result.items.push({ ...item,
++                    total: addPrices(result.c,
++                        itemPrice({ ...item,
++                            qty: item.qty - result.c })) })
++            }
++            result.c -= item.qty
++        }
++        return { ...cart,
++            items: result.items,
++            total: addPrices(cart.shipping,
++                ...result.items.map(({ total }) => total)) }
++    }
++
++    function history(na,nb,h) {
++        const products = {a:{id:'a',price:5,qty:na},b:{id:'b',price:10,qty:nb}}
++        const basket = discountEvery3rdItem({shipping:0,items:Object.values(products)})
++        const order = {...basket,invoiced:[],refunded:[],canceled:[]}
++        let doc
++        for (const [k,s,q] of h.split(' ')) {
++            const op = {i:'invoice',r:'refund',c:'cancel'}[k]
++            const draft = x.order.total(order)[op]({shipping:0,items:[{...products[s],qty:+q}]})
++            doc = draft.total(discountEvery3rdItem(draft))
++            order[{i:'invoiced',r:'refunded',c:'canceled'}[k]].push(doc)
++        }
++        const ir = id => x.invariants.items.total(order).ir.find(row=>row.id === id).total
++        return {doc,ir}
++    }
++    const row=(price,total=price,qty=1,id='a')=>({price,total,qty,id})
++    const start=(items,shipping=0,total=x.addPrices(shipping,...items.map(r=>r.total)))=>
++        ({items,shipping,total,invoiced:[],canceled:[],refunded:[]})
++    const act=(o,op,items=[],shipping=0)=>{
++        const doc=x.orderCart(o)[op]({items,shipping})
++        o[{invoice:'invoiced',cancel:'canceled',refund:'refunded'}[op]].push(doc)
++        return doc
++    }
++    const purchase=()=>start([row(10)],3)
++    const totals=rows=>rows.map(r=>r.total)
++    const ordered=rows=>totals(rows.slice().sort((a,b)=>a.price-b.price))
++
++    check('01 full B refund leaves no negative IR',()=>{
++        const {doc,ir}=history(1,3,'ib3 rb3')
++        return [doc.total,doc.items[0].total,ir('b')]
++    },[21,21,0])
++    check('02 cancel then refund stays within the A invoice',()=>
++        history(3,3,'ib2 ia1 ca1 ra1').ir('a'),0)
++    check('03 cancellation uses open A balance after B leaves',()=>
++        history(3,3,'cb3 ca1').doc.items[0].total,2.33)
++    check('04 refund does not increase billed A balance',()=>
++        history(3,3,'ia1 cb3 ra1').ir('a'),0)
++    check('05 next invoice avoids a negative merchandise line',()=>
++        history(4,2,'ia2 ib1 ra1 ia1').doc.items[0].total,1)
++    check('06 deferred shipping is not included in the goods bill',()=>
++        act(purchase(),'invoice',[row(10)]).total,10)
++    check('07 separate shipping bill after goods are invoiced',()=>{
++        const o=purchase()
++        act(o,'invoice',o.items)
++        return act(o,'invoice',[],3).total
++    },3)
++    check('08 shipping refund after a full merchandise refund',()=>{
++        const o=purchase()
++        act(o,'invoice',o.items,3)
++        act(o,'refund',o.items)
++        return act(o,'refund',[],3).total
++    },3)
++    check('09 cancel shipping after canceling the only item',()=>{
++        const o=purchase()
++        act(o,'cancel',o.items)
++        return act(o,'cancel',[],3).total
++    },3)
++    check('10 fully discounted gift with payable freight',()=>{
++        const o=start([row(10,0)],3)
++        return act(o,'invoice',o.items,3).total
++    },3)
++    check('11 high half of 113 cents',()=>
++        x.takeItem(false)([row(1,1.13,2)],{qty:1})[0].total,.57)
++    check('12 low half of 109 cents',()=>
++        x.takeItem(true)([row(1,1.09,2)],{qty:1})[0].total,.54)
++    check('13 fixed freight cannot move the goods share',()=>{
++        const share=s=>x.cart.order(start([row(2,4,2)],s,x.addPrices(1.01,s)))({items:[row(2)],shipping:s}).total
++        return [share(0),share(1)]
++    },[.51,1.51])
++    check('14 cumulative split tie follows high convention',()=>
++        totals(x.divideTotal({total:1.13,qty:2})),[.57,.56])
++    check('15 equal-weight discount tie is rounded away from zero',()=>
++        totals(x.spreadAdjustment(-.09,[row(5,2),row(5,2,1,'b')]).items),[1.95,1.96])
++    check('16 a gift does not invalidate a forced surcharge',()=>
++        ordered(x.spreadAdjustment(1,[row(0),row(10,10,1,'b')]).next()),[0,11])
++    check('17 all-free forced amount uses quantities',()=>
++        totals(x.spreadAdjustment(4,[row(0),row(0,0,3,'b')]).next()),[1,3])
++    const undo=(n,delta)=>ordered(x.spreadAdjustment(delta,
++        x.spreadAdjustment(n,[row(5),row(10,10,1,'b')]).next()).items)
++    check('18 undo forced surcharge restores row ceilings',()=>undo(3,-3),[5,10])
++    check('19 undo forced negative balances restores row floors',()=>undo(-17,2),[0,0])
++    check('20 preserve closest lot for a low target',()=>{
++        const lots=[1,2,3,6].map((total,i)=>({...row(10,total),lot:i+1}))
++        return x.minusItem({qty:3,total:2})(lots).map(l=>l.lot)
++    },[4])
++}
++if (require.main === module) {
++    const assert=require('assert').strict
++    const results=[]
++    audit(require(require('path').resolve(process.argv[2],'build/index.js')),(title,run,expected)=>{
++        const actual=run()
++        results.push({title,expected,actual,pass:require('util').isDeepStrictEqual(actual,expected)})
++    })
++    console.log(JSON.stringify(results,(_,n)=>typeof n==='number'&&!Number.isFinite(n)?String(n):n,2))
++    assert.equal(results.length,20)
++    if(process.argv[3])assert(results.every(r=>r.pass===(process.argv[3]==='pass')))
++} else {
++    audit(require('../index'),(name,run,expected)=>test(name,()=>expect(run()).toEqual(expected)))
++}
++
++// Compatibility controls, not additional reported failures.
++if (require.main !== module) {
++    const x = require('../index')
++    test('non-cent inputs keep legacy up and down conversions',()=>{
++        const rows=[{qty:2,total:1.101}]
++        for(const low of [false,true]) expect(x.takeItem(low)(rows,{qty:1})[0].total).toBe(.55)
++    })
++    test('custom three-place conversion does not inherit cent splits',()=>{
++        const round=n=>+n.toFixed(3)
++        expect(x.injectable.divideTotal(round)({qty:2,total:1.002}).map(r=>r.total)).toEqual([.501,.501])
++    })
++    test('legacy injected cart accepts an ordinary price function',()=>{
++        const make=x.injectable.cart.order({ap:x.addPrices,mp:x.minusPrice,dt:x.documents.total,
++            ost:x.order.sales.total,oss:x.order.sales.shipping,osi:x.order.sales.items})
++        const row={price:5,id:'x',qty:2,total:10}
++        const o={shipping:1,total:9,items:[row],invoiced:[],canceled:[],refunded:[]}
++        expect(make(o)({items:[{...row,qty:1,total:5}],shipping:1}).total).toBe(5)
++    })
++    test('two complementary choices add up in opposite tie directions',()=>{
++        for (const n of [101,125]) {
++            const half=lo=>x.takeItem(lo)([{qty:2,total:n/100}],{qty:1})[0].total
++            expect(x.addPrices(half(true),half(false))).toBe(n/100)
++        }
++    })
++}

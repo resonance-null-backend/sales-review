@@ -1,0 +1,13 @@
+'Sales.scope_identity' depends on axioms: [propext, Quot.sound]
+'Sales.step_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Sales.balance_of_every_prefix' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Sales.line_guard' does not depend on any axioms
+'Sales.unchanged_valid' depends on axioms: [propext]
+'Sales.refund_counterexample' does not depend on any axioms
+'Sales.refund_repaired' does not depend on any axioms
+'Sales.freight_reserved' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Sales.final_no_freight' depends on axioms: [propext, Quot.sound]
+'Sales.tie_only' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Sales.complementary_parts' depends on axioms: [propext, Quot.sound]
+'Sales.half_conserves' depends on axioms: [propext, Quot.sound]
+'Sales.rebalance' depends on axioms: [propext, Quot.sound]

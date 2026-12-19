@@ -1,0 +1,102 @@
+{
+  "cumulativeTiePolicy": {
+    "checked": 66066,
+    "different": 3026,
+    "first": {
+      "info": [
+        2,
+        4,
+        3
+      ],
+      "want": 2,
+      "got": "1"
+    }
+  },
+  "high": {
+    "checked": 66066,
+    "different": 3026,
+    "first": {
+      "info": [
+        2,
+        4,
+        3
+      ],
+      "want": 2,
+      "got": "1"
+    }
+  },
+  "low": {
+    "checked": 66066,
+    "different": 726,
+    "first": {
+      "info": [
+        4,
+        8,
+        7
+      ],
+      "want": 3,
+      "got": "4"
+    }
+  },
+  "complements": {
+    "checked": 66066,
+    "different": 3604,
+    "first": {
+      "info": [
+        2,
+        4,
+        1
+      ],
+      "want": 2,
+      "got": "1"
+    }
+  },
+  "splitConservation": {
+    "checked": 11011,
+    "different": 0
+  },
+  "closest4": {
+    "checked": 5670,
+    "different": 40,
+    "first": {
+      "info": [
+        [
+          1,
+          1,
+          2,
+          3
+        ],
+        3,
+        1
+      ],
+      "want": 3,
+      "got": "4"
+    }
+  },
+  "forced": {
+    "checked": 1044,
+    "different": 154,
+    "first": {
+      "info": [
+        0,
+        0,
+        1
+      ],
+      "want": 100,
+      "got": "NaN"
+    }
+  },
+  "inverse": {
+    "checked": 1044,
+    "different": 434,
+    "first": {
+      "info": [
+        0,
+        0,
+        1
+      ],
+      "want": true,
+      "got": "false"
+    }
+  }
+}
